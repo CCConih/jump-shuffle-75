@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Number Randomizer Overlay</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    user-select: none;
+  }
+
+  #wrap {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+  }
+
+  #stage {
+    position: relative;
+    width: 260px;
+    height: 360px;
+  }
+
+  .card {
+    position: absolute;
+    width: 180px;
+    height: 252px;
+    left: 40px;
+    top: 54px;
+    transform-style: preserve-3d;
+    transition: transform 0.5s ease, left 0.5s ease, top 0.5s ease;
+    filter: drop-shadow(0 6px 14px rgba(0,0,0,0.45));
+  }
+
+  .card svg { width: 100%; height: 100%; display:block; }
+
+  #status {
+    font-size: 22px;
+    font-weight: 600;
+    color: #ffffff;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.6);
+    letter-spacing: 0.5px;
+    min-height: 30px;
+  }
+
+  #hint {
+    font-size: 13px;
+    color: rgba(255,255,255,0.65);
+    text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+  }
+
+  #hint.hidden { display: none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage"></div>
+  <div id="status">Ready</div>
+  <div id="hint">Click anywhere, or press SPACE, to draw</div>
+</div>
+
+<script>
+(function(){
+  const stage = document.getElementById('stage');
+  const statusEl = document.getElementById('status');
+  const hint = document.getElementById('hint');
+
+  const CARD_W = 180, CARD_H = 252;
+  const N = 10;
+  const cards = [];
+  let busy = false;
+
+  function cardBackSVG(){
+    return '<svg viewBox="0 0 180 252" xmlns="http://www.w3.org/2000/svg">' +
+      '<rect x="2" y="2" width="176" height="248" rx="16" fill="#141414" stroke="#d4af37" stroke-width="2"/>' +
+      '<rect x="16" y="16" width="148" height="220" rx="10" fill="none" stroke="#8a7328" stroke-width="1"/>' +
+      '<circle cx="90" cy="126" r="42" fill="none" stroke="#d4af37" stroke-width="2"/>' +
+      '<circle cx="90" cy="126" r="24" fill="none" stroke="#8a7328" stroke-width="1.5"/>' +
+      '<text x="90" y="132" text-anchor="middle" font-size="16" fill="#d4af37" font-family="Arial" font-weight="600">1-75</text>' +
+      '</svg>';
+  }
+
+  function buildStack(){
+    stage.innerHTML = '';
+    cards.length = 0;
+    for(let i=0;i<N;i++){
+      const el = document.createElement('div');
+      el.className = 'card';
+      el.style.left = 40 + 'px';
+      el.style.top = (54 - i*1.4) + 'px';
+      el.style.zIndex = i;
+      el.innerHTML = cardBackSVG();
+      stage.appendChild(el);
+      cards.push(el);
+    }
+  }
+
+  buildStack();
+
+  function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+  async function shuffleAnimation(){
+    const rounds = 3;
+    for(let r=0; r<rounds; r++){
+      for(let i=0;i<cards.length;i++){
+        const el = cards[i];
+        const dir = (i % 2 === 0) ? -1 : 1;
+        const dx = dir * (70 + Math.random()*25);
+        const dy = -14 - Math.random()*24;
+        const rot = dir * (16 + Math.random()*12);
+        el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) rotate(' + rot + 'deg)';
+      }
+      await sleep(220);
+      for(let i=0;i<cards.length;i++){
+        cards[i].style.transform = 'translate(0,0) rotate(0deg)';
+      }
+      await sleep(220);
+    }
+  }
+
+  async function drawTopCard(number){
+    const top = cards[cards.length - 1];
+    top.style.transition = 'transform 0.6s cubic-bezier(.2,.7,.3,1), top 0.6s ease';
+    top.style.top = (parseFloat(top.style.top) - 100) + 'px';
+    await sleep(300);
+    top.style.transform = 'rotateY(90deg)';
+    await sleep(180);
+    top.innerHTML = '<svg viewBox="0 0 180 252" xmlns="http://www.w3.org/2000/svg">' +
+      '<rect x="2" y="2" width="176" height="248" rx="16" fill="#141414" stroke="#d4af37" stroke-width="2.5"/>' +
+      '<text x="90" y="145" text-anchor="middle" font-size="80" font-weight="700" fill="#d4af37" font-family="Arial">' + number + '</text>' +
+      '<text x="20" y="38" font-size="20" font-weight="700" fill="#d4af37" font-family="Arial">' + number + '</text>' +
+      '<text x="160" y="224" font-size="20" font-weight="700" fill="#d4af37" font-family="Arial" text-anchor="end">' + number + '</text>' +
+      '</svg>';
+    top.style.transform = 'rotateY(180deg)';
+    await sleep(60);
+    top.style.transform = 'rotateY(0deg)';
+  }
+
+  async function runDraw(){
+    if(busy) return;
+    busy = true;
+    hint.classList.add('hidden');
+    statusEl.textContent = 'Shuffling...';
+    buildStack();
+    await sleep(50);
+    await shuffleAnimation();
+    statusEl.textContent = 'Drawing...';
+    const number = Math.floor(Math.random()*75) + 1;
+    await drawTopCard(number);
+    statusEl.textContent = 'Number: ' + number;
+    busy = false;
+    hint.classList.remove('hidden');
+  }
+
+  document.addEventListener('click', runDraw);
+  document.addEventListener('keydown', function(e){
+    if(e.code === 'Space'){ e.preventDefault(); runDraw(); }
+  });
+})();
+</script>
+</body>
+</html>
